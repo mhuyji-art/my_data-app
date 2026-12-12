@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تطبيق البيانات الشخصي</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    /* القائمة الجانبية للأقسام */
+    .sidebar {
+      width: 260px;
+      background: #0b1120;
+      padding: 20px;
+      border-left: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .sidebar h2 { margin: 0; font-size: 18px; color: var(--accent); }
+    .cat-list { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .cat-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid transparent;
+      padding: 10px 12px;
+      border-radius: 8px;
+      text-align: right;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cat-btn.active { border-color: var(--accent); background: #1e3a5f; }
+    .add-cat-box { display: flex; gap: 6px; }
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-success { background: var(--success); color: #0f172a; }
+    .btn-danger { background: var(--danger); color: white; padding: 6px 10px; font-size: 12px; }
+    .btn-outline { background: transparent; border: 1px solid #475569; color: var(--text); font-size: 12px; }
+
+    /* المحتوى الرئيسي */
+    .main { flex: 1; padding: 24px; max-width: 900px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .form-card {
+      background: var(--card);
+      padding: 18px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      border: 1px solid #334155;
+    }
+    .form-card h3 { margin-top: 0; font-size: 16px; }
+    .field-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .item-card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .item-header { display: flex; justify-content: space-between; align-items: start; }
+    .item-title { font-size: 16px; font-weight: bold; color: var(--accent); margin: 0; }
+    .detail-line { font-size: 13px; color: #cbd5e1; background: #0f172a; padding: 6px 10px; border-radius: 6px; }
+    .detail-key { color: var(--muted); font-weight: bold; }
+    .backup-bar { display: flex; gap: 8px; border-top: 1px solid #334155; padding-top: 12px; }
+  </style>
+</head>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0f172a" />
+<body>
+
+  <!-- القائمة الجانبية -->
+  <div class="sidebar">
+    <h2>📂 الأقسام</h2>
+    <div class="add-cat-box">
+      <input type="text" id="newCatInput" placeholder="قسم جديد (طلاب، مواد...)" />
+      <button class="btn-primary" onclick="addCategory()">+</button>
+    </div>
+    <div class="cat-list" id="catList"></div>
+
+    <!-- النسخ الاحتياطي -->
+    <div class="backup-bar">
+      <button class="btn-outline" onclick="exportData()">💾 حفظ نسخة</button>
+      <button class="btn-outline" onclick="document.getElementById('importFile').click()">📥 استرجاع</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+    </div>
+  </div>
+
+  <!-- منطقة عرض وإضافة البيانات -->
+  <div class="main">
+    <div class="topbar">
+      <h1 id="currentCatTitle" style="margin:0; font-size:22px;">اختر أو أضف قسمًا</h1>
+      <input type="text" id="searchInput" placeholder="🔍 ابحث داخل القسم..." style="max-width:280px;" oninput="renderItems()" />
+    </div>
+
+    <!-- نموذج إضافة عنصر جديد -->
+    <div class="form-card" id="itemFormCard" style="display:none;">
+      <h3>➕ إضافة بيان جديد في: <span id="formCatName"></span></h3>
+      <div style="margin-bottom: 10px;">
+        <input type="text" id="itemTitleInput" placeholder="العنوان الرئيسي (مثلاً: اسم الطالب، اسم المادة، اسم الشارع...)" />
+      </div>
+      <div id="customFieldsContainer"></div>
+      <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="btn-outline" onclick="addFieldRow()">+ إضافة خانة تفصيل (مثل: الدرجة، العدد، العنوان)</button>
+        <button class="btn-success" onclick="saveItem()">حفظ البيان</button>
+      </div>
+    </div>
+
+    <!-- عرض البطاقات المحفوظة -->
+    <div class="items-grid" id="itemsGrid"></div>
+  </div>
+
+  <script>
+    // تحميل البيانات المحفوظة من الجهاز أو إنشاء بيانات افتراضية
+    let appData = JSON.parse(localStorage.getItem('myFlexibleDB')) || {
+      categories: ['الطلاب', 'المواد الدراسية'],
+      activeCategory: 'الطلاب',
+      items: []
+    };
+
+    function saveToStorage() {
+      localStorage.setItem('myFlexibleDB', JSON.stringify(appData));
+    }
+
+    function addCategory() {
+      const input = document.getElementById('newCatInput');
+      const name = input.value.trim();
+      if (!name || appData.categories.includes(name)) return;
+      appData.categories.push(name);
+      appData.activeCategory = name;
+      input.value = '';
+      saveToStorage();
+      renderCategories();
+      renderItems();
+    }
+
+    function selectCategory(name) {
+      appData.activeCategory = name;
+      saveToStorage();
+      renderCategories();
+      renderItems();
+    }
+
+    function deleteCategory(name, e) {
+      e.stopPropagation();
+      if (!confirm(`هل أنت متأكد من حذف قسم "${name}" بكل بياناته؟`)) return;
+      appData.categories = appData.categories.filter(c => c !== name);
+      appData.items = appData.items.filter(item => item.category !== name);
+      appData.activeCategory = appData.categories[0] || '';
+      saveToStorage();
+      renderCategories();
+      renderItems();
+    }
+
+    function renderCategories() {
+      const list = document.getElementById('catList');
+      list.innerHTML = '';
+      appData.categories.forEach(cat => {
+        const btn = document.createElement('div');
+        btn.className = 'cat-btn' + (cat === appData.activeCategory ? ' active' : '');
+        btn.onclick = () => selectCategory(cat);
+        btn.innerHTML = `<span>${cat}</span> <button class="btn-danger" onclick="deleteCategory('${cat}', event)">حذف</button>`;
+        list.appendChild(btn);
+      });
+
+      const formCard = document.getElementById('itemFormCard');
+      if (appData.activeCategory) {
+        formCard.style.display = 'block';
+        document.getElementById('currentCatTitle').textContent = `📂 ${appData.activeCategory}`;
+        document.getElementById('formCatName').textContent = appData.activeCategory;
+      } else {
+        formCard.style.display = 'none';
+        document.getElementById('currentCatTitle').textContent = 'أضف قسمًا من القائمة الجانبية للبدء';
+      }
+    }
+
+    function addFieldRow() {
+      const container = document.getElementById('customFieldsContainer');
+      const row = document.createElement('div');
+      row.className = 'field-row';
+      row.innerHTML = `
+        <input type="text" class="field-key" placeholder="اسم الخانة (مثلاً: السن)" />
+        <input type="text" class="field-val" placeholder="القيمة (مثلاً: 17 سنة)" />
+        <button class="btn-danger" onclick="this.parentElement.remove()">X</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function saveItem() {
+      const title = document.getElementById('itemTitleInput').value.trim();
+      if (!title || !appData.activeCategory) return alert('اكتب العنوان الرئيسي أولاً');
+
+      const keys = document.querySelectorAll('.field-key');
+      const vals = document.querySelectorAll('.field-val');
+      const details = [];
+      keys.forEach((k, i) => {
+        if (k.value.trim() || vals[i].value.trim()) {
+          details.push({ key: k.value.trim() || 'معلومة', val: vals[i].value.trim() });
+        }
+      });
+
+      appData.items.unshift({
+        id: Date.now(),
+        category: appData.activeCategory,
+        title,
+        details
+      });
+
+      document.getElementById('itemTitleInput').value = '';
+      document.getElementById('customFieldsContainer').innerHTML = '';
+      addFieldRow();
+      saveToStorage();
+      renderItems();
+    }
+
+    function deleteItem(id) {
+      appData.items = appData.items.filter(item => item.id !== id);
+      saveToStorage();
+      renderItems();
+    }
+
+    function renderItems() {
+      const grid = document.getElementById('itemsGrid');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      grid.innerHTML = '';
+
+      const filtered = appData.items.filter(item => {
+        if (item.category !== appData.activeCategory) return false;
+        const text = (item.title + ' ' + item.details.map(d => d.key + ' ' + d.val).join(' ')).toLowerCase();
+        return text.includes(query);
+      });
+
+      filtered.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        const detailsHTML = item.details.map(d =>
+          `<div class="detail-line"><span class="detail-key">${d.key}:</span> ${d.val}</div>`
+        ).join('');
+
+        card.innerHTML = `
+          <div class="item-header">
+            <h4 class="item-title">${item.title}</h4>
+            <button class="btn-danger" onclick="deleteItem(${item.id})">حذف</button>
+          </div>
+          ${detailsHTML}
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // تصدير واستيراد نسخة احتياطية JSON
+    function exportData() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'my-data-backup.json';
+      a.click();
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          appData = JSON.parse(e.target.result);
+          saveToStorage();
+          renderCategories();
+          renderItems();
+          alert('تم استرجاع البيانات بنجاح!');
+        } catch {
+          alert('ملف غير صالح');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // تشغيل مبدئي
+    addFieldRow();
+    renderCategories();
+    renderItems();
+    if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
+  </script>
+</body>
+</html>
